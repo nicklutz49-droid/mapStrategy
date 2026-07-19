@@ -1,6 +1,8 @@
 import type { World } from '../sim/world';
+import type { Stance } from '../sim/types';
 import { aliveVehicles, typeDef, weaponGroups } from '../sim/company';
 import { VEHICLES } from '../data/weapons';
+import { ENTRENCH_NAMES, ENTRENCH_THRESHOLDS } from '../sim/entrench';
 
 /** Right-hand inspector: the per-weapon bookkeeping made visible. */
 export function renderPanel(el: HTMLElement, world: World, selected: Set<number>): void {
@@ -12,7 +14,20 @@ export function renderPanel(el: HTMLElement, world: World, selected: Set<number>
     return;
   }
 
-  const parts: string[] = [];
+  const stances: { id: Stance; label: string }[] = [
+    { id: 'defend', label: 'Defend' },
+    { id: 'digin', label: 'Dig In' },
+    { id: 'holdfire', label: 'Hold Fire' },
+  ];
+  const allShare = (s: Stance) => companies.every((c) => c.stance === s);
+  const stanceRow = `<div class="stance-row">${stances
+    .map(
+      (s) =>
+        `<button data-stance="${s.id}" class="${allShare(s.id) ? 'active' : ''}">${s.label}</button>`,
+    )
+    .join('')}</div>`;
+
+  const parts: string[] = [stanceRow];
   for (const c of companies.slice(0, 4)) {
     const def = typeDef(c);
     const groups = weaponGroups(c);
@@ -34,11 +49,38 @@ export function renderPanel(el: HTMLElement, world: World, selected: Set<number>
         <td class="num">${aliveVehicles(c)}/${def.vehicles.count}</td></tr>`;
     }
 
+    const status =
+      c.flank === 'surrounded'
+        ? '<span class="warn">CUT OFF</span>'
+        : c.flank === 'flanked'
+          ? '<span class="flank">FLANKED</span>'
+          : c.engaged
+            ? '<span class="warn">IN CONTACT</span>'
+            : c.order
+              ? 'moving'
+              : c.stance === 'digin'
+                ? 'digging in'
+                : 'holding';
+
+    let entrenchLine = '';
+    if (c.entrenchLevel > 0 || c.stance === 'digin') {
+      const nextAt = ENTRENCH_THRESHOLDS[c.entrenchLevel + 1];
+      const pct =
+        nextAt !== undefined
+          ? ` &middot; ${Math.floor(
+              ((c.entrenchProgress - ENTRENCH_THRESHOLDS[c.entrenchLevel]) /
+                (nextAt - ENTRENCH_THRESHOLDS[c.entrenchLevel])) * 100,
+            )}% to next`
+          : '';
+      entrenchLine = `<div class="stat">Position: <span class="num">${ENTRENCH_NAMES[c.entrenchLevel]}</span>${pct}</div>`;
+    }
+
     parts.push(`
       <div class="unit-card">
         <div class="unit-name">${c.name}</div>
-        <div class="unit-type">${def.name} &middot; ${c.engaged ? '<span class="warn">IN CONTACT</span>' : c.order ? 'moving' : 'holding'}</div>
+        <div class="unit-type">${def.name} &middot; ${status}</div>
         ${def.personnel > 0 ? `<div class="stat">Personnel <span class="num">${Math.floor(c.personnel)}/${def.personnel}</span></div>` : ''}
+        ${entrenchLine}
         <table>${vehRow}${rows}</table>
       </div>`);
   }

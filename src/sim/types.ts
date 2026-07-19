@@ -3,7 +3,10 @@ export type Side = 'player' | 'enemy';
 /** What a weapon is built to engage. Dual weapons pick armor when effective. */
 export type Targeting = 'soft' | 'hard' | 'dual';
 
-export type Stance = 'defend' | 'advance' | 'holdfire';
+export type Stance = 'defend' | 'advance' | 'digin' | 'holdfire';
+
+/** Tactical envelopment state, recomputed by the sim each control update. */
+export type FlankStatus = 'none' | 'flanked' | 'surrounded';
 
 export interface WeaponDef {
   id: string;
@@ -48,8 +51,12 @@ export interface CompanyTypeDef {
   speed: number;
   /** authorized personnel */
   personnel: number;
-  /** spotting radius, meters (used from M2 fog onward) */
+  /** spotting radius, meters */
   sight: number;
+  /** relative weight of the control field this company projects (default 1) */
+  controlWeight?: number;
+  /** entrenchment dig speed multiplier (engineers dig faster) */
+  digMult?: number;
   /** crew-served / hand weapons carried by the company */
   weapons: { weaponId: string; count: number }[];
   vehicles?: { vehicleId: string; count: number };
@@ -83,6 +90,13 @@ export interface Company {
   /** fractional shots owed per weaponId, carried between ticks */
   shotAccum: Record<string, number>;
   destroyed: boolean;
+  /** entrenchment: level 0-3 and game-seconds of digging accumulated */
+  entrenchLevel: number;
+  entrenchProgress: number;
+  /** envelopment status (debuffs applied in combat) */
+  flank: FlankStatus;
+  /** game-time of last shot fired (muzzle flash defeats concealment) */
+  lastFiredAt: number;
 }
 
 /** One resolved volley, for tracers/feedback. Cleared each tick. */

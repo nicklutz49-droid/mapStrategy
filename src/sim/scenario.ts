@@ -11,21 +11,38 @@ export function createDemoScenario(seed = 42): World {
   resetIds();
   const world = new World({ width: 8000, height: 5000 }, seed);
 
+  // Terrain: a wooded band and ruins around no-man's-land, marsh in the south.
+  world.features = [
+    { kind: 'forest', x: 4600, y: 1100, r: 650 },
+    { kind: 'forest', x: 2700, y: 700, r: 500 },
+    { kind: 'ruins', x: 4100, y: 2500, r: 450 },
+    { kind: 'forest', x: 2600, y: 4200, r: 550 },
+    { kind: 'ruins', x: 5300, y: 3500, r: 400 },
+    { kind: 'marsh', x: 5900, y: 4400, r: 600 },
+  ];
+
   const add = (side: Side, typeId: string, name: string, x: number, y: number): Company => {
     const c = createCompany(side, typeId, name, x, y);
     world.companies.push(c);
     return c;
   };
 
-  // --- Player line (west), holding ---
-  add('player', 'rifle', '1st Company', 3400, 900);
-  add('player', 'rifle', '2nd Company', 3400, 1600);
-  add('player', 'rifle', '3rd Company', 3400, 2300);
-  add('player', 'rifle', '4th Company', 3400, 3000);
-  add('player', 'rifle', '5th Company', 3400, 3700);
-  add('player', 'heavy', 'Support Company', 3050, 2000);
-  add('player', 'at', 'AT Company', 3050, 2700);
-  add('player', 'heavy', 'Fires Company', 3050, 3400);
+  // --- Player line (west), holding in pre-dug foxholes ---
+  const dug = (typeId: string, name: string, x: number, y: number) => {
+    const c = add('player', typeId, name, x, y);
+    c.stance = 'digin';
+    c.entrenchProgress = 1400; // old positions: foxholes already, digging on
+    c.entrenchLevel = 1;
+    return c;
+  };
+  dug('rifle', '1st Company', 3400, 900);
+  dug('rifle', '2nd Company', 3400, 1600);
+  dug('rifle', '3rd Company', 3400, 2300);
+  dug('rifle', '4th Company', 3400, 3000);
+  dug('rifle', '5th Company', 3400, 3700);
+  dug('heavy', 'Support Company', 3050, 2000);
+  dug('at', 'AT Company', 3050, 2700);
+  dug('heavy', 'Fires Company', 3050, 3400);
   // Reserves
   add('player', 'mech', 'Mobile Reserve', 2500, 1400);
   add('player', 'armored', 'Panzer Company', 2500, 2500);

@@ -31,7 +31,7 @@ export const COMPANY_TYPES: Record<string, CompanyTypeDef> = {
   },
   assault: {
     id: 'assault', name: 'Assault Company', glyph: 'AS',
-    speed: 1.2, personnel: 100, sight: 700, cost: 130,
+    speed: 1.2, personnel: 100, sight: 700, cost: 130, digMult: 3,
     weapons: [
       { weaponId: 'carbine', count: 88 },
       { weaponId: 'flamer', count: 12 },
@@ -44,7 +44,7 @@ export const COMPANY_TYPES: Record<string, CompanyTypeDef> = {
   },
   mech: {
     id: 'mech', name: 'Mechanized Infantry', glyph: 'ME',
-    speed: 5.0, personnel: 100, sight: 900, cost: 300,
+    speed: 5.0, personnel: 100, sight: 900, cost: 300, controlWeight: 1.3,
     weapons: [
       { weaponId: 'lasrifle', count: 84 },
       { weaponId: 'gpmg', count: 4 },
@@ -53,13 +53,13 @@ export const COMPANY_TYPES: Record<string, CompanyTypeDef> = {
   },
   armored: {
     id: 'armored', name: 'Armored Company', glyph: 'AR',
-    speed: 4.5, personnel: 0, sight: 800, cost: 450,
+    speed: 4.5, personnel: 0, sight: 800, cost: 450, controlWeight: 1.6,
     weapons: [],
     vehicles: { vehicleId: 'tank', count: 10 },
   },
   artillery: {
     id: 'artillery', name: 'Artillery Battery', glyph: 'AY',
-    speed: 0.7, personnel: 70, sight: 600, cost: 400,
+    speed: 0.7, personnel: 70, sight: 600, cost: 400, controlWeight: 0.5,
     weapons: [
       { weaponId: 'arty120', count: 6 },
       { weaponId: 'carbine', count: 10 },
@@ -67,7 +67,7 @@ export const COMPANY_TYPES: Record<string, CompanyTypeDef> = {
   },
   walker: {
     id: 'walker', name: 'Walker Company', glyph: 'WK',
-    speed: 2.5, personnel: 0, sight: 1000, cost: 700,
+    speed: 2.5, personnel: 0, sight: 1000, cost: 700, controlWeight: 2,
     weapons: [],
     vehicles: { vehicleId: 'walker', count: 4 },
   },

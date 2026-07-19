@@ -8,6 +8,8 @@ import { formatTime, renderEvents, renderPanel } from './ui/panel';
 const TIME_COMPRESSION = 5;
 
 const world = createDemoScenario();
+// debug/testing handle
+(window as unknown as { __world: unknown }).__world = world;
 
 const canvas = document.getElementById('map') as HTMLCanvasElement;
 const inspector = document.getElementById('inspector')!;
@@ -26,6 +28,19 @@ resize();
 const renderer = new Renderer(canvas, world);
 const input: InputState = { selected: new Set(), dragRect: null };
 const { panTick } = setupInput(canvas, world, renderer.camera, input, () => {
+  panelDirty = true;
+});
+
+// stance buttons in the inspector apply to the whole selection
+inspector.addEventListener('click', (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-stance]');
+  if (!btn) return;
+  const stance = btn.dataset.stance as 'defend' | 'digin' | 'holdfire';
+  for (const c of world.alive('player')) {
+    if (!input.selected.has(c.id)) continue;
+    c.stance = stance;
+    c.order = null; // all three stances hold position
+  }
   panelDirty = true;
 });
 

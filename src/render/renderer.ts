@@ -1,6 +1,9 @@
 import type { World } from '../sim/world';
 import type { Company, FireEvent } from '../sim/types';
 import { aliveVehicles, strengthFraction, typeDef } from '../sim/company';
+import { COMPANY_TYPES } from '../data/companies';
+import { GHOST_LIFETIME } from '../sim/fog';
+import type { TerrainKind } from '../sim/terrain';
 import { Camera } from './camera';
 
 const COLORS = {
@@ -16,6 +19,20 @@ const COLORS = {
   tracerEnemy: 'rgba(255, 170, 120, 0.5)',
   dest: 'rgba(232, 227, 200, 0.35)',
   text: '#c9c4ad',
+  controlPlayer: 'rgba(127, 180, 217, 0.05)',
+  controlEnemy: 'rgba(217, 143, 106, 0.05)',
+  contested: 'rgba(217, 190, 106, 0.06)',
+  frontEdge: 'rgba(216, 95, 95, 0.45)',
+  entrench: '#8a8560',
+  flanked: '#e0a13c',
+  surrounded: '#d95f5f',
+};
+
+const TERRAIN_FILL: Record<TerrainKind, string> = {
+  open: 'transparent',
+  forest: '#1b2418',
+  ruins: '#25202a',
+  marsh: '#1a2328',
 };
 
 interface Tracer {
@@ -53,10 +70,15 @@ export class Renderer {
     ctx.fillRect(0, 0, w, h);
 
     this.drawGround(ctx, world, w, h);
+    this.drawControl(ctx, world, w, h);
     this.drawTracers(ctx, w, h, realDt);
     this.drawDestinations(ctx, world, selected, w, h);
+    this.drawGhosts(ctx, world, w, h);
+    const playerSees = world.fog.spotted.player;
     for (const c of world.companies) {
-      if (!c.destroyed) this.drawCompany(ctx, c, selected.has(c.id), w, h);
+      if (c.destroyed) continue;
+      if (c.side === 'enemy' && !playerSees.has(c.id)) continue;
+      this.drawCompany(ctx, c, selected.has(c.id), w, h);
     }
     if (dragRect) {
       ctx.strokeStyle = COLORS.selection;
@@ -71,13 +93,23 @@ export class Renderer {
 
   private drawGround(ctx: CanvasRenderingContext2D, world: World, w: number, h: number): void {
     const cam = this.camera;
-    // map area
     const x0 = cam.toScreenX(0, w);
     const y0 = cam.toScreenY(0, h);
     const x1 = cam.toScreenX(world.bounds.width, w);
     const y1 = cam.toScreenY(world.bounds.height, h);
     ctx.fillStyle = COLORS.mud;
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+
+    // terrain features
+    for (const f of world.features) {
+      ctx.fillStyle = TERRAIN_FILL[f.kind];
+      ctx.beginPath();
+      ctx.arc(cam.toScreenX(f.x, w), cam.toScreenY(f.y, h), f.r * cam.scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+      ctx.stroke();
+    }
+
     // 1 km grid
     ctx.strokeStyle = COLORS.grid;
     ctx.lineWidth = 1;
@@ -91,6 +123,59 @@ export class Renderer {
       const sy = cam.toScreenY(gy, h);
       ctx.moveTo(x0, sy);
       ctx.lineTo(x1, sy);
+    }
+    ctx.stroke();
+  }
+
+  /** Zone-of-control tint + the emergent frontline band. */
+  private drawControl(ctx: CanvasRenderingContext2D, world: World, w: number, h: number): void {
+    const cam = this.camera;
+    const g = world.grid;
+    const cell = g.cell;
+    const cs = cell * cam.scale;
+
+    for (let cy = 0; cy < g.rows; cy++) {
+      for (let cx = 0; cx < g.cols; cx++) {
+        const i = g.idx(cx, cy);
+        const ctrl = g.control[i];
+        let fill: string | null = null;
+        if (ctrl === 1) fill = COLORS.controlPlayer;
+        else if (ctrl === -1) fill = COLORS.controlEnemy;
+        else if (g.isContested(i)) fill = COLORS.contested;
+        if (!fill) continue;
+        ctx.fillStyle = fill;
+        ctx.fillRect(cam.toScreenX(cx * cell, w), cam.toScreenY(cy * cell, h), cs, cs);
+      }
+    }
+
+    // front edge: player-controlled cells bordering enemy/contested ground
+    ctx.strokeStyle = COLORS.frontEdge;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let cy = 0; cy < g.rows; cy++) {
+      for (let cx = 0; cx < g.cols; cx++) {
+        const i = g.idx(cx, cy);
+        if (g.control[i] !== 1) continue;
+        const hostile = (ni: number) => g.control[ni] === -1 || g.isContested(ni);
+        const sx = cam.toScreenX(cx * cell, w);
+        const sy = cam.toScreenY(cy * cell, h);
+        if (cx + 1 < g.cols && hostile(g.idx(cx + 1, cy))) {
+          ctx.moveTo(sx + cs, sy);
+          ctx.lineTo(sx + cs, sy + cs);
+        }
+        if (cx - 1 >= 0 && hostile(g.idx(cx - 1, cy))) {
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx, sy + cs);
+        }
+        if (cy + 1 < g.rows && hostile(g.idx(cx, cy + 1))) {
+          ctx.moveTo(sx, sy + cs);
+          ctx.lineTo(sx + cs, sy + cs);
+        }
+        if (cy - 1 >= 0 && hostile(g.idx(cx, cy - 1))) {
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + cs, sy);
+        }
+      }
     }
     ctx.stroke();
   }
@@ -129,6 +214,31 @@ export class Renderer {
       ctx.stroke();
     }
     ctx.setLineDash([]);
+  }
+
+  /** Last-known enemy contacts: dashed outlines fading with intel age. */
+  private drawGhosts(ctx: CanvasRenderingContext2D, world: World, w: number, h: number): void {
+    const cam = this.camera;
+    const size = 22;
+    const half = size / 2;
+    for (const g of world.fog.ghosts.player.values()) {
+      const age = world.time - g.time;
+      const alpha = Math.max(0.15, 1 - age / GHOST_LIFETIME) * 0.6;
+      const sx = cam.toScreenX(g.x, w);
+      const sy = cam.toScreenY(g.y, h);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = COLORS.enemyDim;
+      ctx.setLineDash([3, 3]);
+      ctx.strokeRect(sx - half, sy - half, size, size);
+      ctx.setLineDash([]);
+      ctx.fillStyle = COLORS.enemyDim;
+      const glyph = COMPANY_TYPES[g.typeId].glyph;
+      ctx.font = `bold ${glyph.length > 1 ? 9 : 11}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(glyph, sx, sy - 1);
+      ctx.globalAlpha = 1;
+    }
   }
 
   private drawCompany(
@@ -170,7 +280,30 @@ export class Renderer {
     ctx.fillStyle = frac > 0.5 ? main : '#d95f5f';
     ctx.fillRect(sx - half, sy + half + 2, size * frac, 3);
 
-    // vehicle count pips
+    // entrenchment ticks (left edge, one per level)
+    if (c.entrenchLevel > 0) {
+      ctx.strokeStyle = COLORS.entrench;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < c.entrenchLevel; i++) {
+        ctx.moveTo(sx - half - 5, sy + half - 2 - i * 5);
+        ctx.lineTo(sx - half - 2, sy + half - 2 - i * 5);
+      }
+      ctx.stroke();
+    }
+
+    // envelopment warning
+    if (c.flank !== 'none') {
+      ctx.strokeStyle = c.flank === 'surrounded' ? COLORS.surrounded : COLORS.flanked;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, half + 6, 0, Math.PI * 2);
+      if (c.flank === 'flanked') ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // vehicle count
     const hulls = aliveVehicles(c);
     if (hulls > 0) {
       ctx.fillStyle = main;

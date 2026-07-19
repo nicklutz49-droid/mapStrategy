@@ -75,7 +75,7 @@ describe('M1 acceptance fights (DESIGN §15)', () => {
   it('an AT company deletes an armored company', () => {
     const world = makeWorld();
     const at = createCompany('player', 'at', 'at', 0, 0);
-    const tanks = createCompany('enemy', 'armored', 'tanks', 1200, 0);
+    const tanks = createCompany('enemy', 'armored', 'tanks', 800, 0);
     world.companies.push(at, tanks);
     runFight(world, 15);
     expect(aliveVehicles(tanks)).toBe(0);
@@ -110,7 +110,7 @@ describe('M1 acceptance fights (DESIGN §15)', () => {
   it('towed AT guns hurt a walker (matched tier = half damage)', () => {
     const world = makeWorld();
     const at = createCompany('player', 'at', 'at', 0, 0);
-    const walker = createCompany('enemy', 'walker', 'walker', 1400, 0);
+    const walker = createCompany('enemy', 'walker', 'walker', 850, 0);
     world.companies.push(at, walker);
     world.run((5 * 60) / 0.5);
     expect(walker.vehicleHpPool).toBeLessThan(4 * 400);

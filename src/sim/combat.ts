@@ -4,6 +4,15 @@ import type { WeaponGroup } from './company';
 import { aliveVehicles, dist, vehicleArmor, weaponGroups } from './company';
 import { VEHICLES } from '../data/weapons';
 import { COMPANY_TYPES } from '../data/companies';
+import { TERRAIN, terrainAt, type TerrainFeature } from './terrain';
+import { ENTRENCH_SOFT_MIT, entrenchHardMit } from './entrench';
+import { flankAccuracyMult, flankDamageMult } from './flank';
+
+/** Environment the combat step needs beyond the two companies. */
+export interface CombatContext {
+  features: TerrainFeature[];
+  time: number;
+}
 
 /**
  * The armor gate — DESIGN.md §8. Hard, readable counters:
@@ -109,10 +118,11 @@ export function resolveFire(
   dt: number,
   rng: Rng,
   out: FireResult,
+  ctx: CombatContext,
 ): void {
   if (shooter.stance === 'holdfire') return;
   const moving = shooter.order !== null && !shooter.engaged;
-  const moveAccuracyMod = moving ? 0.6 : 1.0;
+  const accuracyMod = (moving ? 0.6 : 1.0) * flankAccuracyMult(shooter.flank);
 
   for (const group of weaponGroups(shooter)) {
     const w = group.weapon;
@@ -125,10 +135,20 @@ export function resolveFire(
     if (shots <= 0) continue;
 
     const hitChance =
-      w.accuracy * rangeFalloff(choice.distance, w.range) * moveAccuracyMod;
+      w.accuracy * rangeFalloff(choice.distance, w.range) * accuracyMod;
     let hits = 0;
     for (let i = 0; i < shots; i++) if (rng() < hitChance) hits++;
-    if (hits > 0) applyHits(choice.target, w.penetration, w.softDamage, w.hardDamage, hits, choice.atVehicles);
+    shooter.lastFiredAt = ctx.time;
+    if (hits > 0) {
+      const t = choice.target;
+      // Target protection: terrain cover and entrenchment shield personnel
+      // fully, vehicles at half effect; envelopment strips protection away.
+      const cover = TERRAIN[terrainAt(ctx.features, t.x, t.y)].cover;
+      const envelop = flankDamageMult(t.flank);
+      const softMult = cover * ENTRENCH_SOFT_MIT[t.entrenchLevel] * envelop;
+      const hardMult = ((1 + cover) / 2) * entrenchHardMit(t.entrenchLevel) * envelop;
+      applyHits(t, w.penetration, w.softDamage * softMult, w.hardDamage * hardMult, hits, choice.atVehicles);
+    }
 
     out.events.push({
       fromX: shooter.x, fromY: shooter.y,

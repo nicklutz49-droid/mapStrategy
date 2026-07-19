@@ -236,6 +236,29 @@ this is trivially fast in TypeScript.
 
 ---
 
+## 8b. Zone of Control, Flanking & Encirclement
+
+Every company projects a **zone of control** — an influence field (~500 m radius,
+scaled by remaining strength; walkers and armor project more) accumulated on a coarse
+grid. Cells are player-controlled, enemy-controlled, or contested; the rendered
+frontline band is the boundary between them, so the "front" on the map is literally
+the edge of your army's control.
+
+Envelopment states, recomputed continuously:
+
+| State | Trigger | Effect |
+|---|---|---|
+| **Flanked** | Enemies within ~900 m press from directions spanning ≥160° | Takes **+30%** damage, own accuracy **−15%** |
+| **Surrounded / cut off** | No path from the company's cell to its own rear map edge through non-enemy-controlled cells | Takes **+60%** damage, own accuracy **−30%** |
+
+Envelopment multiplies straight through terrain cover and entrenchment — a trench
+line that gets flanked stops protecting. This makes breakthroughs matter: punching a
+hole and pushing through it collapses the defense on either side of the breach, and
+overextended spearheads risk being pinched off and destroyed in a pocket. (When the
+supply system arrives in v2, being cut off will also starve ammunition.)
+
+---
+
 ## 9. Campaign — Persistent Front & Victory
 
 - One continuous campaign map (the 20×10 km sector). Time flows in game-days; the front

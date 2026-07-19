@@ -36,6 +36,10 @@ export function createCompany(
     engaged: false,
     shotAccum: {},
     destroyed: false,
+    entrenchLevel: 0,
+    entrenchProgress: 0,
+    flank: 'none',
+    lastFiredAt: -1e9,
   };
 }
 

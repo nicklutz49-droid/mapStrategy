@@ -61,7 +61,15 @@
       td.num { text-align: right; color: #c9c4ad; }
       .num { color: #e8e3c8; }
       .warn { color: #d95f5f; }
+      .flank { color: #e0a13c; }
       .muted { color: #5a5f52; line-height: 1.7; }
+      .stance-row { display: flex; gap: 6px; margin-bottom: 10px; }
+      .stance-row button {
+        flex: 1; background: #1c2027; color: #c9c4ad;
+        border: 1px solid #3a3f49; font-family: inherit;
+        font-size: 11px; padding: 4px 0; cursor: pointer;
+      }
+      .stance-row button.active { background: #3d5a6e; color: #e8e3c8; border-color: #7fb4d9; }
     </style>
   </head>
   <body>
