@@ -7,16 +7,18 @@ weapons — casualties silence specific guns, and armor counters are absolute.
 
 Full design: [DESIGN.md](DESIGN.md).
 
-## Run it
+## Play it
+
+**Just open [`frontline.html`](frontline.html) in any browser.** It's the whole
+game in a single self-contained file — no install, no server.
+
+## Develop it
 
 ```sh
 npm install
-npm run dev     # open the printed localhost URL
-```
-
-```sh
+npm run dev     # live-reload dev server
 npm test        # combat-sim unit tests (armor gate, crew allocation, acceptance fights)
-npm run build   # typecheck + production build
+npm run build   # typecheck + single-file build (then: cp dist/index.html frontline.html)
 ```
 
 ## Controls
